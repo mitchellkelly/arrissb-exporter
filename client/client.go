@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
 	"net/http"
 
 	"golang.org/x/oauth2"
@@ -11,6 +12,7 @@ const userAgent = "MK-ArrisSB-Client"
 const DefaultUrl = "https://192.168.100.1"
 
 type Client struct {
+	BaseUrl string
 	HttpClient http.Client
 }
 
@@ -26,7 +28,15 @@ func NewClient(username string, password string) (Client, error) {
 	_, err = tokenSource.Token()
 
 	if err == nil {
-		var httpClient = oauth2.NewClient(context.Background(), tokenSource)
+		var insecureHttpClient = &http.Client{
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{
+					InsecureSkipVerify: true,
+				},
+			},
+		}
+		var ctx = context.WithValue(context.Background(), oauth2.HTTPClient, insecureHttpClient)
+		var httpClient = oauth2.NewClient(ctx, tokenSource)
 
 		// set up the round tripper so the oauth round tripper is called first
 		// and then ours is called and then the default is called
@@ -37,6 +47,7 @@ func NewClient(username string, password string) (Client, error) {
 
 		client = Client{
 			HttpClient: *httpClient,
+			BaseUrl: DefaultUrl,
 		}
 	}
 
