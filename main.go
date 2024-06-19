@@ -15,10 +15,11 @@ func main() {
 		panic(err)
 	}
 
-	channels, err := client.GetDownstreamChannels()
+	var status clt.Status
+	status, err = client.GetStatus()
 	if err != nil {
 		panic(err)
 	}
 
-	fmt.Println(channels, err)
+	fmt.Printf("%+v\n, %s", status, err)
 }

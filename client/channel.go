@@ -1,6 +1,8 @@
 package client
 
-import ()
+import (
+	"golang.org/x/net/html"
+)
 
 type LockStatus uint
 const (
@@ -24,26 +26,28 @@ type DownstreamChannel struct {
 	Uncorrected uint
 }
 
+func (self *DownstreamChannel) UnmarshalHTML(node html.Node) error {
+	return nil // TODO
+}
+
+type DownstreamChannels []DownstreamChannel
+
+func (self *DownstreamChannels) UnmarshalHTML(node html.Node) error {
+	return nil // TODO
+}
+
 type UpstreamChannel struct {
 	Channel
 	USType string // TODO custom type
 	SymbolRate uint
 }
 
-func (self Client) GetDownstreamChannels() ([]DownstreamChannel, error) {
-	var channels []DownstreamChannel
-	var err error
-
-	// TODO
-
-	return channels, err
+func (self *UpstreamChannel) UnmarshalHTML(node html.Node) error {
+	return nil // TODO
 }
 
-func (self Client) GetUpstreamChannels() ([]UpstreamChannel, error) {
-	var channels []UpstreamChannel
-	var err error
+type UpstreamChannels []UpstreamChannel
 
-	// TODO
-
-	return channels, err
+func (self *UpstreamChannels) UnmarshalHTML(node html.Node) error {
+	return nil // TODO
 }
