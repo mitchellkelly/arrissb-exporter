@@ -22,15 +22,13 @@ type HTMLUnmarshaler[T any] interface {
 // unmarshalSelection accepts a query selection and unmarshals it into a generic HTMLUnmarshaler
 // the generic params look a bit weird but are set up so that we can accept a non-pointer type so that we can create a new concrete value from it
 // but also accept a pointer type implementing the HTMLUnmarshaler so that we can unmarshal into a new value of the type
-func Unmarshal[T any, PT HTMLUnmarshaler[T]](node html.Node) ([]T, error) {
+func Unmarshal[T any, PT HTMLUnmarshaler[T]](nodes []*html.Node) ([]T, error) {
 	var l []T
 	var errs []error
 
-	// recurse through the nodes to get a list of the siblings
-	var ns = nodes(node)
-	for _, n := range ns {
+	for _, n := range nodes {
 		var v T
-		var e = PT(&v).UnmarshalHTML(n)
+		var e = PT(&v).UnmarshalHTML(*n)
 		if e == nil {
 			l = append(l, T(v))
 		} else {
@@ -41,15 +39,40 @@ func Unmarshal[T any, PT HTMLUnmarshaler[T]](node html.Node) ([]T, error) {
 	return l, errors.Join(errs...)
 }
 
-// nodes recurses through an html node to get a list of all of its siblings
-func nodes(node html.Node) []html.Node {
-	var ns = []html.Node{
-		node,
+func NewParent(nodes []*html.Node) html.Node {
+	var parent = html.Node{
+		Type: html.ElementNode,
+	}
+
+	for _, node := range nodes {
+		var newNode = *node
+		newNode.Parent = nil
+		newNode.PrevSibling = nil
+		newNode.NextSibling = nil
+
+		parent.AppendChild(&newNode)
+	}
+
+	return parent
+}
+
+// Siblings recurses through an html node to get a list of all of its siblings
+func Siblings(node html.Node) []*html.Node {
+	var ns = []*html.Node{
+		&node,
 	}
 
 	if node.NextSibling != nil {
-		ns = append(ns, nodes(*node.NextSibling)...)
+		ns = append(ns, Siblings(*node.NextSibling)...)
 	}
 
 	return ns
+}
+
+func Children(node html.Node) []*html.Node {
+	if node.FirstChild == nil {
+		return nil
+	}
+
+	return Siblings(*node.FirstChild)
 }

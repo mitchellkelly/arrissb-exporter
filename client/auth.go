@@ -2,7 +2,6 @@ package client
 
 import (
 	"bytes"
-	"crypto/tls"
 	"fmt"
 	"io"
 	"math/rand"
@@ -22,27 +21,57 @@ const sessionCookieName = "credential"
 type CookieTokenSource struct {
 	Username string
 	Password string
-	BaseUrl string
+	BaseURL string
+	HTTPClient *http.Client
 }
 
-func (self CookieTokenSource) Token() (*oauth2.Token, error) {
-	var token *oauth2.Token
+type CookieTokenSourceOpt func(*CookieTokenSource)
 
-	var jar, _ = cookiejar.New(&cookiejar.Options{
-		PublicSuffixList: publicsuffix.List,
-	})
-	// TODO make a sb client so the user-agent gets set?
-	var httpClient = http.Client{
-		Jar: jar,
-		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				InsecureSkipVerify: true,
-			},
+func CTSWithHTTPClient(httpClient *http.Client) CookieTokenSourceOpt {
+	return func(cts *CookieTokenSource) {
+		cts.HTTPClient = httpClient
+	}
+}
+
+func CTSWithBaseURL(baseURL string) CookieTokenSourceOpt {
+	return func(cts *CookieTokenSource) {
+		cts.BaseURL = baseURL
+	}
+}
+
+func NewCookieTokenSource(username string, password string, opts ...CookieTokenSourceOpt) CookieTokenSource {
+	var tokenSource = CookieTokenSource{
+		Username: username,
+		Password: password,
+		BaseURL: DefaultUrl,
+		HTTPClient: &http.Client{
+			Timeout: time.Second * 30,
 		},
 	}
 
-	// parse the base url so we can use it to get / set cookies
-	var baseUrl, _ = url.Parse(self.BaseUrl + "/cgi-bin/")
+	for _, opt := range opts {
+		opt(&tokenSource)
+	}
+
+	if tokenSource.HTTPClient.Jar == nil {
+		var jar, _ = cookiejar.New(&cookiejar.Options{
+			PublicSuffixList: publicsuffix.List,
+		}) // TODO do we need the public suffix list?
+
+		tokenSource.HTTPClient.Jar = jar
+	}
+
+	return tokenSource
+}
+
+func (self CookieTokenSource) Token() (*oauth2.Token, error) {
+	// TODO do we need a new jar every time?
+
+	// parse the base url so we can use it to get & set cookies
+	var baseUrl, err = url.Parse(self.BaseURL + "/cgi-bin/")
+	if err != nil {
+		return nil, err
+	}
 
 	// nonce needs to be a 6 digit number
 	// so we create a number in the range [0,900000) and add 100000
@@ -54,38 +83,41 @@ func (self CookieTokenSource) Token() (*oauth2.Token, error) {
 		Value: nonceString,
 	}
 	// add the nonce cookie to the cookie jar
-	httpClient.Jar.SetCookies(baseUrl, []*http.Cookie{&nonceCookie})
+	self.HTTPClient.Jar.SetCookies(baseUrl, []*http.Cookie{&nonceCookie})
 
-	var requestUrl = fmt.Sprintf("%s/cgi-bin/adv_pwd_cgi", self.BaseUrl)
+	var requestUrl = fmt.Sprintf("%s/cgi-bin/adv_pwd_cgi", self.BaseURL)
 	var requestBody = encodedAuthBody(self.Username, self.Password, nonceString)
-	var request, _ = http.NewRequest(http.MethodPost, requestUrl, requestBody)
+
+	var request *http.Request
+	request, err = http.NewRequest(http.MethodPost, requestUrl, requestBody)
+	if err != nil {
+		return nil, err
+	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	var _, err = httpClient.Do(request)
-	if err == nil {
-		var sessionCookie *http.Cookie
-
-		// find the session token in the cookie list
-		for _, c := range httpClient.Jar.Cookies(baseUrl) {
-			if c.Name == sessionCookieName {
-				sessionCookie = c
-			}
-		}
-
-		if sessionCookie != nil {
-			// set the token values using the cookie data
-			token = &oauth2.Token{
-				AccessToken: sessionCookie.Value,
-				TokenType: sessionCookie.Name,
-				// TODO set to an appropriate time
-				Expiry: time.Now().Add(time.Hour), // expire in a hour // TODO might not need to refresh this often.. if ever
-			}
-		} else {
-			err = fmt.Errorf("An error occured logging in to the website: a session token was not returned")
-		}
+	_, err = self.HTTPClient.Do(request)
+	if err != nil {
+		return nil, err
 	}
 
-	return token, err
+	var sessionCookie *http.Cookie
+	// find the session token in the cookie list
+	for _, c := range self.HTTPClient.Jar.Cookies(baseUrl) {
+		if c.Name == sessionCookieName {
+			sessionCookie = c
+		}
+	}
+	if sessionCookie == nil {
+		return nil, fmt.Errorf("error logging in: session token not returned")
+	}
+
+	// use the cookie data to create the token
+	return &oauth2.Token{
+		AccessToken: sessionCookie.Value,
+		TokenType: sessionCookie.Name,
+		// TODO set to an appropriate time
+		Expiry: time.Now().Add(time.Hour), // expire in a hour // TODO might not need to refresh this often.. if ever
+	}, nil
 }
 
 // create a form-url-encoded body from the username, password, nonce
