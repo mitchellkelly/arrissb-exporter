@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	clt "github.com/mitchellkelly/arrissb/client"
+	"github.com/mitchellkelly/arrissb-exporter/arrissb"
 )
 
 func main() {
@@ -22,24 +22,24 @@ func main() {
 		},
 	}
 
-	var client, err = clt.NewClient(username, password, clt.ClientWithHTTPClient(&httpClient))
+	var client, err = arrissb.NewClient(username, password, arrissb.ClientWithHTTPClient(&httpClient))
 	if err != nil {
 		panic(err) // TODO handle gracefully
 	}
 
-	var info clt.Info
+	var info arrissb.Info
 	info, err = client.GetProductInfo()
 	if err != nil {
 		panic(err) // TODO handle gracefully
 	}
 
-	var status clt.Status
+	var status arrissb.Status
 	status, err = client.GetStatus()
 	if err != nil {
 		panic(err) // TODO handle gracefully
 	}
 
-	var events []clt.Event
+	var events []arrissb.Event
 	events, err = client.GetEvents()
 	if err != nil {
 		panic(err) // TODO handle gracefully

@@ -1,4 +1,4 @@
-module github.com/mitchellkelly/arrissb
+module github.com/mitchellkelly/arrissb-exporter
 
 go 1.20
 
