@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/PuerkitoBio/goquery"
-	htmlencode "github.com/mitchellkelly/arrissb/html"
+	htmlencode "github.com/mitchellkelly/arrissb-exporter/html"
 	"golang.org/x/net/html"
 )
 

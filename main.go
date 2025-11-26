@@ -46,8 +46,11 @@ func main() {
 	}
 
 
-	// TODO time to retrieve info and other system metrics
+	// TODO calc time it takes to retrieve info
+	// TODO other system/exporter metrics
 	// TODO go server exposing /metrics
 
+	fmt.Printf("%+v\n, %s", info, err)
 	fmt.Printf("%+v\n, %s", status, err)
+	fmt.Printf("%+v\n, %s", events, err)
 }
