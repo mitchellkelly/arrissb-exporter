@@ -1,6 +1,7 @@
 package arrissb
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -57,12 +58,12 @@ func NewClient(username string, password string, opts ...ClientOpt) (Client, err
 	return client, nil
 }
 
-func (self Client) NewRequest(endpoint string) (*http.Request, error) {
+func (self Client) NewRequest(ctx context.Context, endpoint string) (*http.Request, error) {
 	var urlString = self.BaseURL
 
 	var requestUrl = fmt.Sprintf("%s%s", urlString, endpoint)
 
-    return http.NewRequest(http.MethodGet, requestUrl, nil)
+    return http.NewRequestWithContext(ctx, http.MethodGet, requestUrl, nil)
 }
 
 func (self Client) Do(request *http.Request) (*http.Response, error) {

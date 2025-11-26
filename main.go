@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"net/http"
@@ -27,24 +28,25 @@ func main() {
 		panic(err) // TODO handle gracefully
 	}
 
+	var ctx = context.TODO()
+
 	var info arrissb.Info
-	info, err = client.GetProductInfo()
+	info, err = client.GetProductInfo(ctx)
 	if err != nil {
 		panic(err) // TODO handle gracefully
 	}
 
 	var status arrissb.Status
-	status, err = client.GetStatus()
+	status, err = client.GetStatus(ctx)
 	if err != nil {
 		panic(err) // TODO handle gracefully
 	}
 
 	var events []arrissb.Event
-	events, err = client.GetEvents()
+	events, err = client.GetEvents(ctx)
 	if err != nil {
 		panic(err) // TODO handle gracefully
 	}
-
 
 	// TODO calc time it takes to retrieve info
 	// TODO other system/exporter metrics

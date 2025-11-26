@@ -1,6 +1,7 @@
 package arrissb
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -20,10 +21,10 @@ func (self *Event) UnmarshalHTML(node html.Node) error {
 	return nil // TODO
 }
 
-func (self Client) GetEvents() ([]Event, error) {
+func (self Client) GetEvents(ctx context.Context) ([]Event, error) {
 	var endpoint = "/cgi-bin/eventlog"
 
-	var request, err = self.NewRequest(endpoint)
+	var request, err = self.NewRequest(ctx, endpoint)
 	if err != nil {
 		return nil, err
 	}

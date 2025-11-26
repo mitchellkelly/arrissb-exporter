@@ -1,6 +1,7 @@
 package arrissb
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 
@@ -122,10 +123,10 @@ func (self *Status) UnmarshalHTML(node html.Node) error {
 	return nil
 }
 
-func (self Client) GetStatus() (Status, error) {
+func (self Client) GetStatus(ctx context.Context) (Status, error) {
 	var endpoint = "/cgi-bin/status"
 
-	var request, err = self.NewRequest(endpoint)
+	var request, err = self.NewRequest(ctx, endpoint)
 	if err != nil {
 		return Status{}, err
 	}

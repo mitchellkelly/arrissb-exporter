@@ -1,6 +1,7 @@
 package arrissb
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -23,10 +24,10 @@ func (self *Info) UnmarshalHTML(node html.Node) error {
 	return nil // TODO
 }
 
-func (self Client) GetProductInfo() (Info, error) {
+func (self Client) GetProductInfo(ctx context.Context) (Info, error) {
 	var endpoint = "/cgi-bin/swinfo"
 
-	var request, err = self.NewRequest(endpoint)
+	var request, err = self.NewRequest(ctx, endpoint)
 	if err != nil {
 		return Info{}, err
 	}
