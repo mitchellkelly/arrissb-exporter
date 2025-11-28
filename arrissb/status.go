@@ -12,9 +12,9 @@ import (
 
 type StartupStatus struct {
 	AquiredDownstreamChannel bool
-	ConnectivityOK bool
-	BootOK bool
-	ConfigFileOK bool
+	ConnectivityOk bool
+	BootOk bool
+	ConfigFileOk bool
 	SecurityEnabled bool
 	NetworkAccessEnabled bool
 }
@@ -69,11 +69,11 @@ func (self *StartupStatus) UnmarshalHTML(node html.Node) error {
 		case "Acquire Downstream Channel":
 			self.AquiredDownstreamChannel = field.Comment == "Locked"
 		case "Connectivity State":
-			self.ConnectivityOK = field.Status == "OK"
+			self.ConnectivityOk = field.Status == "OK"
 		case "Boot State":
-			self.BootOK = field.Status == "OK"
+			self.BootOk = field.Status == "OK"
 		case "Configuration File":
-			self.ConfigFileOK = field.Status == "OK"
+			self.ConfigFileOk = field.Status == "OK"
 		case "Security":
 			self.SecurityEnabled = field.Status == "Enabled"
 		case "DOCSIS Network Access Enabled":
