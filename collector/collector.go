@@ -12,24 +12,28 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+type descriptors struct {
+	// health descriptors
+	Up *prometheus.Desc
+	ScrapeDuration *prometheus.Desc
+	// info descriptors
+	UptimeSeconds *prometheus.Desc
+	ChannelLocked *prometheus.Desc
+	ChannelFrequency *prometheus.Desc
+	ChannelPower *prometheus.Desc
+	UpstreamChannelSymbolRate *prometheus.Desc
+	// info descriptors - downstream channel
+	DownstreamChannelSNR *prometheus.Desc
+	DownstreamChannelCorrectedFrames *prometheus.Desc
+	DownstreamChannelUncorrectedFrames *prometheus.Desc
+	// events descriptors
+	ErrorEventsTotal *prometheus.Desc
+}
+
 type Collector struct {
 	client arrissb.Client
 
-	// health descriptors
-	up *prometheus.Desc
-	scrapeDuration *prometheus.Desc
-	// info descriptors
-	uptimeSeconds *prometheus.Desc
-	channelLocked *prometheus.Desc
-	channelFrequency *prometheus.Desc
-	channelPower *prometheus.Desc
-	upstreamChannelSymbolRate *prometheus.Desc
-	// info descriptors - downstream channel
-	downstreamChannelSNR *prometheus.Desc
-	downstreamChannelCorrectedFrames *prometheus.Desc
-	downstreamChannelUncorrectedFrames *prometheus.Desc
-	// events descriptors
-	errorEventsTotal *prometheus.Desc
+	descs descriptors
 }
 
 func boolToInt(b bool) int {
@@ -52,83 +56,88 @@ func NewCollector(client arrissb.Client) Collector {
 	return Collector{
 		client: client,
 
-		// health descriptors
-		scrapeDuration: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "scrape_duration_seconds"),
-			"Amount of time (in seconds) that it took to scrape the metrics",
-			nil,
-			nil,
-		),
-		// info descriptors
-		uptimeSeconds: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "uptime_seconds"),
-			"Uptime",
-			nil,
-			nil,
-		),
-		channelLocked: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "channel_locked"),
-			"Whether the channel is locked (1) or not (0) with the provider",
-			[]string{"channel", "direction"},
-			nil,
-		),
-		channelFrequency: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "channel_frequency_mhz"),
-			"Channel frequency in MHz",
-			[]string{"channel", "direction"},
-			nil,
-		),
-		channelPower: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "channel_power_dbmv"),
-			"Transmit/receive power per channel (dBmV)",
-			[]string{"channel", "direction"},
-			nil,
-		),
-		upstreamChannelSymbolRate: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "channel_upstream_symbol_rate"),
-			"Number of symbol changes that occur per second (kSym/s)",
-			[]string{"channel"},
-			nil,
-		),
-		downstreamChannelSNR: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "channel_downstream_snr_decibel"),
-			"Signal to noise ratio (dB)",
-			[]string{"channel"},
-			nil,
-		),
-		downstreamChannelCorrectedFrames: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "channel_downstream_corrected_frames_total"),
-			"Count of frames that arrived with errors that could be corrected",
-			[]string{"channel"},
-			nil,
-		),
-		downstreamChannelUncorrectedFrames: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "channel_downstream_uncorrected_frames_total"),
-			"Count of frames that arrived with errors that could not be corrected",
-			[]string{"channel"},
-			nil,
-		),
-		// events descriptors
-		errorEventsTotal: prometheus.NewDesc(
-			prometheus.BuildFQName(namespace, "", "error_events_total"),
-			"Count of error events",
-			nil,
-			nil,
-		),
+		descs: descriptors{
+			Up: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "up"),
+				"Exporter health",
+				nil,
+				nil,
+			),
+			// health descriptors
+			ScrapeDuration: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "scrape_duration_seconds"),
+				"Amount of time (in seconds) that it took to scrape the metrics",
+				nil,
+				nil,
+			),
+			// info descriptors
+			UptimeSeconds: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "uptime_seconds"),
+				"Uptime",
+				nil,
+				nil,
+			),
+			ChannelLocked: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "channel_locked"),
+				"Whether the channel is locked (1) or not (0) with the provider",
+				[]string{"channel", "direction"},
+				nil,
+			),
+			ChannelFrequency: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "channel_frequency_mhz"),
+				"Channel frequency in MHz",
+				[]string{"channel", "direction"},
+				nil,
+			),
+			ChannelPower: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "channel_power_dbmv"),
+				"Transmit/receive power per channel (dBmV)",
+				[]string{"channel", "direction"},
+				nil,
+			),
+			UpstreamChannelSymbolRate: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "channel_upstream_symbol_rate"),
+				"Number of symbol changes that occur per second (kSym/s)",
+				[]string{"channel"},
+				nil,
+			),
+			DownstreamChannelSNR: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "channel_downstream_snr_decibel"),
+				"Signal to noise ratio (dB)",
+				[]string{"channel"},
+				nil,
+			),
+			DownstreamChannelCorrectedFrames: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "channel_downstream_corrected_frames_total"),
+				"Count of frames that arrived with errors that could be corrected",
+				[]string{"channel"},
+				nil,
+			),
+			DownstreamChannelUncorrectedFrames: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "channel_downstream_uncorrected_frames_total"),
+				"Count of frames that arrived with errors that could not be corrected",
+				[]string{"channel"},
+				nil,
+			),
+			// events descriptors
+			ErrorEventsTotal: prometheus.NewDesc(
+				prometheus.BuildFQName(namespace, "", "error_events_total"),
+				"Count of error events",
+				nil,
+				nil,
+			),
+		},
 	}
 }
 
 func (self Collector) Describe(ch chan<- *prometheus.Desc) {
-	var selfValue = reflect.ValueOf(self)
-
-	var descType = reflect.TypeOf(&prometheus.Desc{})
-
+	var descsValue = reflect.ValueOf(self.descs)
 	// send all of the descriptors through the channel
-	for i := range selfValue.NumField() {
-		var fieldValue = selfValue.Field(i)
+	for i := range descsValue.NumField() {
+		var desc, isDesc = descsValue.Field(i).Interface().(*prometheus.Desc)
 
-		if fieldValue.Type() == descType { // TODO make sure its not just checking for a pointer
-			ch <- fieldValue.Interface().(*prometheus.Desc)
+		if isDesc && desc != nil {
+			ch <- desc
 		}
 	}
 }
@@ -156,7 +165,7 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 		scrapeSuccess = true
 
 		ch <- prometheus.MustNewConstMetric(
-			self.uptimeSeconds,
+			self.descs.UptimeSeconds,
 			prometheus.CounterValue,
 			float64(info.UpTime / time.Second),
 		)
@@ -180,28 +189,28 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 			var direction = "up"
 
 			ch <- prometheus.MustNewConstMetric(
-				self.channelLocked,
+				self.descs.ChannelLocked,
 				prometheus.GaugeValue,
 				boolToFloat64(upstreamChannel.Locked),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.channelFrequency,
+				self.descs.ChannelFrequency,
 				prometheus.GaugeValue,
 				float64(upstreamChannel.Frequency / 100),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.channelPower,
+				self.descs.ChannelPower,
 				prometheus.GaugeValue,
 				float64(upstreamChannel.Power / 100),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.upstreamChannelSymbolRate,
+				self.descs.UpstreamChannelSymbolRate,
 				prometheus.GaugeValue,
 				float64(upstreamChannel.SymbolRate),
 				label,
@@ -215,42 +224,42 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 			var direction = "down"
 
 			ch <- prometheus.MustNewConstMetric(
-				self.channelLocked,
+				self.descs.ChannelLocked,
 				prometheus.GaugeValue,
 				boolToFloat64(downstreamChannel.Locked),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.channelFrequency,
+				self.descs.ChannelFrequency,
 				prometheus.GaugeValue,
 				float64(downstreamChannel.Frequency / 100),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.channelPower,
+				self.descs.ChannelPower,
 				prometheus.GaugeValue,
 				float64(downstreamChannel.Power / 100),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.downstreamChannelSNR,
+				self.descs.DownstreamChannelSNR,
 				prometheus.GaugeValue,
 				float64(downstreamChannel.SNR),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.downstreamChannelCorrectedFrames,
+				self.descs.DownstreamChannelCorrectedFrames,
 				prometheus.CounterValue,
 				float64(downstreamChannel.Corrected),
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
-				self.downstreamChannelUncorrectedFrames,
+				self.descs.DownstreamChannelUncorrectedFrames,
 				prometheus.CounterValue,
 				float64(downstreamChannel.Uncorrected),
 				label,
@@ -272,7 +281,7 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 		scrapeSuccess = true
 
 		ch <- prometheus.MustNewConstMetric(
-			self.errorEventsTotal,
+			self.descs.ErrorEventsTotal,
 			prometheus.CounterValue,
 			float64(len(events)),
 		)
@@ -280,6 +289,6 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 
 	waitGroup.Wait()
 
-	ch <- prometheus.MustNewConstMetric(self.up, prometheus.GaugeValue, boolToFloat64(scrapeSuccess))
-	ch <- prometheus.MustNewConstMetric(self.scrapeDuration, prometheus.GaugeValue, time.Since(start).Seconds())
+	ch <- prometheus.MustNewConstMetric(self.descs.Up, prometheus.GaugeValue, boolToFloat64(scrapeSuccess))
+	ch <- prometheus.MustNewConstMetric(self.descs.ScrapeDuration, prometheus.GaugeValue, time.Since(start).Seconds())
 }
