@@ -23,7 +23,13 @@ func ClientWithHTTPClient(httpClient *http.Client) ClientOpt {
 	}
 }
 
-func NewClient(username string, password string, opts ...ClientOpt) (Client, error) {
+func ClientWithBaseURL(baseURL string) ClientOpt {
+	return func(c *Client) {
+		c.BaseURL = baseURL
+	}
+}
+
+func NewClient(username string, password string, opts ...ClientOpt) Client {
 	var client = Client{
 		HTTPClient: &http.Client{
 			Timeout: time.Second * 30,
@@ -55,7 +61,7 @@ func NewClient(username string, password string, opts ...ClientOpt) (Client, err
 
 	// client.HTTPClient = httpClient
 
-	return client, nil
+	return client
 }
 
 func (self Client) NewRequest(ctx context.Context, endpoint string) (*http.Request, error) {
