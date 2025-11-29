@@ -45,7 +45,7 @@ func NewCookieTokenSource(username string, password string, opts ...CookieTokenS
 		Password: password,
 		BaseURL: DefaultUrl,
 		HTTPClient: &http.Client{
-			Timeout: time.Second * 30,
+			Timeout: time.Second * 10,
 		},
 	}
 
