@@ -98,21 +98,25 @@ func (self *Status) UnmarshalHTML(node html.Node) error {
 	}
 
 	if len(children) > 1 {
-		var channels = downstreamChannels(self.DownstreamChannels)
+		var channels downstreamChannels
 
 		err = channels.UnmarshalHTML(*children[1])
 		if err != nil {
 			return fmt.Errorf(errFmt, err)
 		}
+
+		self.DownstreamChannels = channels
 	}
 
 	if len(children) > 2 {
-		var channels = upstreamChannels(self.UpstreamChannels)
+		var channels upstreamChannels
 
 		err = channels.UnmarshalHTML(*children[2])
 		if err != nil {
 			return fmt.Errorf(errFmt, err)
 		}
+
+		self.UpstreamChannels = channels
 	}
 
 	return nil
