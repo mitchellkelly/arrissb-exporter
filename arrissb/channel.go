@@ -45,7 +45,7 @@ func (self *Channel) UnmarshalHTML(node html.Node) error {
 	}
 
 	var powerString = doc.Slice(4, 5).Text()
-	powerString = strings.Replace(frequencyString, " dBmV", "", 1)
+	powerString = strings.Replace(powerString, " dBmV", "", 1)
 
 	var power float64
 	power, err = strconv.ParseFloat(powerString, 32)
@@ -157,11 +157,65 @@ type UpstreamChannel struct {
 }
 
 func (self *UpstreamChannel) UnmarshalHTML(node html.Node) error {
-	return nil // TODO
+	var children = slices.Collect(node.ChildNodes())
+
+	if len(children) < 7 {
+		return errors.New("incorrect node count")
+	}
+
+	var channelChildren = append(children[0 : 2], children[3 : 4]...)
+	channelChildren = append(channelChildren, children[5:]...)
+
+	var parent = htmlencode.NewParent(channelChildren)
+
+	var channel Channel
+	var err = channel.UnmarshalHTML(parent)
+	if err != nil {
+		return err
+	}
+
+	var doc = goquery.NewDocumentFromNode(&node).Children()
+
+	var usType = doc.Slice(2, 3).Text()
+	usType = strings.TrimSpace(usType)
+
+	var symbolRateString = doc.Slice(4, 5).Text()
+	symbolRateString = strings.Replace(symbolRateString, " kSym/s", "", 1)
+
+	var symbolRate uint64
+	symbolRate, err = strconv.ParseUint(symbolRateString, 10, 64)
+	if err != nil {
+		return err
+	}
+
+	*self = UpstreamChannel{
+		Channel: channel,
+		USType: UpstreamChannelType(usType),
+		SymbolRate: uint(symbolRate),
+	}
+
+	return nil
 }
 
 type upstreamChannels []UpstreamChannel
 
 func (self *upstreamChannels) UnmarshalHTML(node html.Node) error {
-	return nil // TODO
+	var rows = goquery.NewDocumentFromNode(&node).Find("tr:not(:has(strong))")
+
+	var channels = make([]UpstreamChannel, len(rows.Nodes))
+
+	for i, row := range rows.Nodes {
+		var channel UpstreamChannel
+
+		var err = channel.UnmarshalHTML(*row)
+		if err != nil {
+			return err
+		}
+
+		channels[i] = channel
+	}
+
+	*self = channels
+
+	return nil
 }

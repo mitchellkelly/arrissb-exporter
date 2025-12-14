@@ -27,9 +27,8 @@ type statusField struct {
 }
 
 func (self *statusField) UnmarshalHTML(node html.Node) error {
-	var children = htmlencode.Children(node)
 	var dataCounter uint8 = 0
-	for _, x := range children {
+	for x := range node.ChildNodes() {
 		if x.FirstChild == nil {
 			continue
 		}
