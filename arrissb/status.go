@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/PuerkitoBio/goquery"
 	htmlencode "github.com/mitchellkelly/arrissb-exporter/html"
@@ -26,10 +27,6 @@ type statusField struct {
 }
 
 func (self *statusField) UnmarshalHTML(node html.Node) error {
-	// fmt.Println("statusField")
-	// html.Render(os.Stdout, &node)
-	// fmt.Println() // TODO
-
 	var children = htmlencode.Children(node)
 	var dataCounter uint8 = 0
 	for _, x := range children {
@@ -55,15 +52,12 @@ func (self *statusField) UnmarshalHTML(node html.Node) error {
 func (self *StartupStatus) UnmarshalHTML(node html.Node) error {
 	var err error
 
-	var rows = htmlencode.Children(node)
-	for _, x := range rows {
+	for x := range node.ChildNodes() {
 		var field statusField
 		err = field.UnmarshalHTML(*x)
 		if err != nil {
 			return err
 		}
-
-		fmt.Printf("%+v\n", field) // TODO remove
 
 		switch field.Description {
 		case "Acquire Downstream Channel":
@@ -93,7 +87,7 @@ type Status struct {
 func (self *Status) UnmarshalHTML(node html.Node) error {
 	var errFmt = "error unmarshaling status: %w"
 
-	var children = htmlencode.Children(node)
+	var children = slices.Collect(node.ChildNodes())
 
 	var err error
 	if len(children) > 0 {
@@ -103,18 +97,19 @@ func (self *Status) UnmarshalHTML(node html.Node) error {
 		}
 	}
 
-	var siblings []*html.Node
 	if len(children) > 1 {
-		siblings = htmlencode.Siblings(*children[1])
-		self.DownstreamChannels, err = htmlencode.Unmarshal[DownstreamChannel](siblings)
+		var channels = downstreamChannels(self.DownstreamChannels)
+
+		err = channels.UnmarshalHTML(*children[1])
 		if err != nil {
 			return fmt.Errorf(errFmt, err)
 		}
 	}
 
 	if len(children) > 2 {
-		siblings = htmlencode.Siblings(*children[2])
-		self.UpstreamChannels, err = htmlencode.Unmarshal[UpstreamChannel](siblings)
+		var channels = upstreamChannels(self.UpstreamChannels)
+
+		err = channels.UnmarshalHTML(*children[2])
 		if err != nil {
 			return fmt.Errorf(errFmt, err)
 		}
@@ -144,7 +139,7 @@ func (self Client) GetStatus(ctx context.Context) (Status, error) {
 		return Status{}, err
 	}
 
-	var selection = doc.Find(".simpleTable tbody")
+	var selection = doc.Find(".simpleTable > tbody")
 	if len(selection.Nodes) == 0 {
 		return Status{}, fmt.Errorf("error parsing page: no status table")
 	}
