@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"golang.org/x/oauth2"
 )
 
-const userAgent = "MK-ArrisSB-Client"
+const userAgent = "ArrisSB-Client"
 const DefaultUrl = "http://192.168.100.1"
 
 type Client struct {
@@ -41,25 +43,23 @@ func NewClient(username string, password string, opts ...ClientOpt) Client {
 		opt(&client)
 	}
 
-	// TODO overwrite the http client so that it doesnt get modified?
+	var tokenSource = NewCookieTokenSource(
+		username,
+		password,
+		CTSWithHTTPClient(client.HTTPClient),
+		CTSWithBaseURL(client.BaseURL),
+	)
 
-	// var tokenSource = NewCookieTokenSource(
-	// 	username,
-	// 	password,
-	// 	CTSWithHTTPClient(client.HTTPClient),
-	// 	CTSWithBaseURL(client.BaseURL),
-	// )
+	var ctx = context.WithValue(context.Background(), oauth2.HTTPClient, client.HTTPClient)
+	var httpClient = oauth2.NewClient(ctx, tokenSource)
+	// set up the round tripper so the oauth round tripper is called first
+	// and then ours is called and then the default is called
+	var tripper = httpClient.Transport.(*oauth2.Transport).Base
+	httpClient.Transport.(*oauth2.Transport).Base = &cookieSwapTransport{
+		Base: tripper,
+	}
 
-	// var ctx = context.WithValue(context.Background(), oauth2.HTTPClient, client.HTTPClient)
-	// var httpClient = oauth2.NewClient(ctx, tokenSource)
-	// // set up the round tripper so the oauth round tripper is called first
-	// // and then ours is called and then the default is called
-	// var tripper = httpClient.Transport.(*oauth2.Transport).Base
-	// httpClient.Transport.(*oauth2.Transport).Base = &cookieSwapTransport{
-	// 	Base: tripper,
-	// }
-
-	// client.HTTPClient = httpClient
+	client.HTTPClient = httpClient
 
 	return client
 }
@@ -75,8 +75,8 @@ func (self Client) NewRequest(ctx context.Context, endpoint string) (*http.Reque
 func (self Client) Do(request *http.Request) (*http.Response, error) {
 	// set the request user agent header
 	request.Header.Set("User-Agent", userAgent)
-	// dont allow request caching
-	request.Header.Set("Cache-Control", "no-cache") // TODO why?
+	// dont allow request caching so that we always get the most up to date data
+	request.Header.Set("Cache-Control", "no-cache")
 
 	var response, err = self.HTTPClient.Do(request)
 	if err == nil && response != nil {

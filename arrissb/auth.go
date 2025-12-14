@@ -2,6 +2,7 @@ package arrissb
 
 import (
 	"bytes"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"math/rand"
@@ -53,39 +54,31 @@ func NewCookieTokenSource(username string, password string, opts ...CookieTokenS
 		opt(&tokenSource)
 	}
 
-	if tokenSource.HTTPClient.Jar == nil {
-		var jar, _ = cookiejar.New(&cookiejar.Options{
-			PublicSuffixList: publicsuffix.List,
-		}) // TODO do we need the public suffix list?
-
-		tokenSource.HTTPClient.Jar = jar
-	}
-
 	return tokenSource
 }
 
 func (self CookieTokenSource) Token() (*oauth2.Token, error) {
-	// TODO do we need a new jar every time?
+	if self.HTTPClient.Jar == nil {
+		var jar, _ = cookiejar.New(&cookiejar.Options{
+			PublicSuffixList: publicsuffix.List,
+		}) // TODO do we need the public suffix list?
+
+		self.HTTPClient.Jar = jar // TODO make sure this doesnt change the jar outside of this function
+	}
 
 	// parse the base url so we can use it to get & set cookies
-	var baseUrl, err = url.Parse(self.BaseURL + "/cgi-bin/")
+	var baseUrl, err = url.Parse(self.BaseURL + "/cgi-bin/") // TODO figure this out when we create the TS
 	if err != nil {
 		return nil, err
 	}
+
+	var requestUrl = fmt.Sprintf("%s/cgi-bin/adv_pwd_cgi", self.BaseURL)
 
 	// nonce needs to be a 6 digit number
 	// so we create a number in the range [0,900000) and add 100000
 	var nonce = rand.Int31n(900000) + 100000
 	var nonceString = fmt.Sprintf("%d", nonce)
 
-	var nonceCookie = http.Cookie{
-		Name: "ar_nonce",
-		Value: nonceString,
-	}
-	// add the nonce cookie to the cookie jar
-	self.HTTPClient.Jar.SetCookies(baseUrl, []*http.Cookie{&nonceCookie})
-
-	var requestUrl = fmt.Sprintf("%s/cgi-bin/adv_pwd_cgi", self.BaseURL)
 	var requestBody = encodedAuthBody(self.Username, self.Password, nonceString)
 
 	var request *http.Request
@@ -111,28 +104,31 @@ func (self CookieTokenSource) Token() (*oauth2.Token, error) {
 		return nil, fmt.Errorf("error logging in: session token not returned")
 	}
 
-	// use the cookie data to create the token
+	// use the cookie data to create a token
 	return &oauth2.Token{
 		AccessToken: sessionCookie.Value,
 		TokenType: sessionCookie.Name,
-		// TODO set to an appropriate time
-		Expiry: time.Now().Add(time.Hour), // expire in a hour // TODO might not need to refresh this often.. if ever
+		// TODO make sure the cookie expiration works as expected
+		Expiry: sessionCookie.Expires,
 	}, nil
 }
 
-// create a form-url-encoded body from the username, password, nonce
+// create a form-url-encoded body from the username, password
 // we cant just use url.Values.Encode() because the server expects the values in a certain order
-func encodedAuthBody(username, password, nonce string) io.Reader {
-	var usernamePair = fmt.Sprintf("username=%s", url.QueryEscape(username))
-	var passowrdPair = fmt.Sprintf("password=%s", url.QueryEscape(password))
-	var noncePair = fmt.Sprintf("ar_nonce=%s", url.QueryEscape(nonce))
+func encodedAuthBody(username string, password string, nonce string) io.Reader {
+	var creds = fmt.Sprintf("username=%s:password=%s", username, password)
 
-	var buffer = bytes.NewBuffer([]byte{})
-	buffer.Write([]byte(usernamePair))
+	var buffer = bytes.NewBuffer(nil)
+	buffer.WriteString("arguments=")
+
+	// base64 encode the credentials and add them to the buffer
+	var _, err = base64.NewEncoder(base64.StdEncoding, buffer).Write([]byte(creds))
+	if err != nil {
+		panic(err) // TODO
+	}
+
 	buffer.WriteByte('&')
-	buffer.Write([]byte(passowrdPair))
-	buffer.WriteByte('&')
-	buffer.Write([]byte(noncePair))
+	buffer.WriteString(fmt.Sprintf("ar_nonce=%s", nonce))
 
 	return buffer
 }
