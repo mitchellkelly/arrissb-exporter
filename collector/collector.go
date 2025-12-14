@@ -150,7 +150,7 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 	var start = time.Now()
 
 	var waitGroup sync.WaitGroup
-	waitGroup.Add(3)
+	waitGroup.Add(2)
 
 	go func() {
 		defer waitGroup.Done()
@@ -198,14 +198,14 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 			ch <- prometheus.MustNewConstMetric(
 				self.descs.ChannelFrequency,
 				prometheus.GaugeValue,
-				float64(upstreamChannel.Frequency / 100),
+				float64(upstreamChannel.Frequency) / 100,
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
 				self.descs.ChannelPower,
 				prometheus.GaugeValue,
-				float64(upstreamChannel.Power / 100),
+				float64(upstreamChannel.Power) / 100,
 				label,
 				direction,
 			)
@@ -214,7 +214,6 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 				prometheus.GaugeValue,
 				float64(upstreamChannel.SymbolRate),
 				label,
-				direction,
 			)
 		}
 
@@ -233,59 +232,39 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 			ch <- prometheus.MustNewConstMetric(
 				self.descs.ChannelFrequency,
 				prometheus.GaugeValue,
-				float64(downstreamChannel.Frequency / 100),
+				float64(downstreamChannel.Frequency) / 100,
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
 				self.descs.ChannelPower,
 				prometheus.GaugeValue,
-				float64(downstreamChannel.Power / 100),
+				float64(downstreamChannel.Power) / 100,
 				label,
 				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
 				self.descs.DownstreamChannelSNR,
 				prometheus.GaugeValue,
-				float64(downstreamChannel.SNR),
+				float64(downstreamChannel.SNR) / 100,
 				label,
-				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
 				self.descs.DownstreamChannelCorrectedFrames,
 				prometheus.CounterValue,
 				float64(downstreamChannel.Corrected),
 				label,
-				direction,
 			)
 			ch <- prometheus.MustNewConstMetric(
 				self.descs.DownstreamChannelUncorrectedFrames,
 				prometheus.CounterValue,
 				float64(downstreamChannel.Uncorrected),
 				label,
-				direction,
 			)
 		}
 	}()
 
-	go func() {
-		defer waitGroup.Done()
-
-		var events, err = self.client.GetEvents(ctx)
-		if err != nil {
-			log.Printf("error getting system events: %s\n", err)
-
-			return
-		}
-
-		scrapeSuccess = true
-
-		ch <- prometheus.MustNewConstMetric(
-			self.descs.ErrorEventsTotal,
-			prometheus.CounterValue,
-			float64(len(events)),
-		)
-	}()
+	// TODO event count
 
 	waitGroup.Wait()
 
