@@ -14,31 +14,100 @@ import (
 )
 
 type SystemInfo struct {
-	SSC string // "Standard Specification Compliant"
+	// "Standard Specification Compliant"
+	SSC string
 	HardwareVersion string
 	SoftwareVersion string
 	MACAddress string
 	SerialNumber string
 	UpTime time.Duration
+	RunTime time.Duration
+}
+
+type statusDuration time.Duration
+
+func (self *statusDuration) UnmarshalText(d []byte) error {
+	var durationRegex = regexp.MustCompile(`(\d+)\s+d:\s+(\d+)\s+h:\s+(\d+)\s+m`)
+
+	var matches = durationRegex.FindStringSubmatch(string(d))
+	if len(matches) == 0 {
+		return fmt.Errorf("invalid text format")
+	}
+
+	var err error
+
+	var daysInt int
+	daysInt, err = strconv.Atoi(matches[1])
+	if err != nil {
+		return err
+	}
+
+	var hoursInt int
+	hoursInt, err = strconv.Atoi(matches[2])
+	if err != nil {
+		return err
+	}
+
+	var minutesInt int
+	minutesInt, err = strconv.Atoi(matches[3])
+	if err != nil {
+		return err
+	}
+
+	var days = time.Duration(daysInt) * time.Hour * 24
+	var hours = time.Duration(hoursInt) * time.Hour
+	var minutes = time.Duration(minutesInt) * time.Minute
+
+	*self = statusDuration(days + hours + minutes)
+
+	return nil
 }
 
 func (self *SystemInfo) UnmarshalHTML(node html.Node) error {
-	var uptimeText = "" // TODO get from element
-	var uptime time.Duration
+	var info SystemInfo
+	var err error
 
-	var uptimeRegex = regexp.MustCompile(`(\d+) d: (\d+) h: (\d+) m`)
-	var matches = uptimeRegex.FindStringSubmatch(uptimeText)
-	if len(matches) != 0 {
-		var days, _ = strconv.Atoi(matches[1])
-		var hours, _ = strconv.Atoi(matches[2])
-		var minutes, _ = strconv.Atoi(matches[3])
+	var rows = goquery.NewDocumentFromNode(&node).Find("tr")
 
-		uptime = time.Duration(days) * time.Hour * 24 + time.Duration(hours) * time.Hour + time.Duration(minutes) * time.Minute
+	for _, row := range rows.Nodes {
+		var fields = goquery.NewDocumentFromNode(row).Find("td")
+
+		var title = fields.First().Text()
+		var value = fields.Last().Text()
+
+		switch title {
+		case "Standard Specification Compliant":
+			info.SSC = value
+		case "Hardware Version":
+			info.HardwareVersion = value
+		case "Software Version":
+			info.SoftwareVersion = value
+		case "Cable Modem MAC Address":
+			info.MACAddress = value
+		case "Serial Number":
+			info.SerialNumber = value
+		case "Up Time":
+			var dur statusDuration
+			err = dur.UnmarshalText([]byte(value))
+			if err != nil {
+				return err
+			}
+
+			info.UpTime = time.Duration(dur)
+		case "Product Runtime":
+			var dur statusDuration
+			err = dur.UnmarshalText([]byte(value))
+			if err != nil {
+				return err
+			}
+
+			info.UpTime = time.Duration(dur)
+		}
 	}
 
-	self.UpTime = uptime
+	*self = info
 
-	return nil // TODO
+	return nil
 }
 
 func (self Client) GetSystemInfo(ctx context.Context) (SystemInfo, error) {
@@ -62,7 +131,7 @@ func (self Client) GetSystemInfo(ctx context.Context) (SystemInfo, error) {
 		return SystemInfo{}, err
 	}
 
-	var selection = doc.Find(".TODO")
+	var selection = doc.Find(".simpleTable > tbody")
 	if len(selection.Nodes) == 0 {
 		return SystemInfo{}, fmt.Errorf("error parsing page: no info table")
 	}
