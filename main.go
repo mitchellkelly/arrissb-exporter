@@ -100,6 +100,8 @@ func main() {
 		Handler: mux,
 	}
 
+	log.Println("Starting service")
+
 	go func() {
 		var e = server.ListenAndServe()
 		if e != nil && errors.Is(e, http.ErrServerClosed) == false {
@@ -110,6 +112,8 @@ func main() {
 	var stop = make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
+
+	log.Println("Stopping service")
 
 	err = server.Close()
 	if err != nil {
