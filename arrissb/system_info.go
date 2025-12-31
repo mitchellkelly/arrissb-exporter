@@ -101,7 +101,7 @@ func (self *SystemInfo) UnmarshalHTML(node html.Node) error {
 				return err
 			}
 
-			info.UpTime = time.Duration(dur)
+			info.RunTime = time.Duration(dur)
 		}
 	}
 
