@@ -6,6 +6,7 @@ import (
 	"log"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mitchellkelly/arrissb-exporter/arrissb"
@@ -146,7 +147,7 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 	var ctx, cancel = context.WithTimeout(context.Background(), time.Second * 30)
 	defer cancel()
 
-	var scrapeSuccess bool
+	var scrapeSuccess atomic.Bool
 	var start = time.Now()
 
 	var waitGroup sync.WaitGroup
@@ -162,7 +163,7 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 			return
 		}
 
-		scrapeSuccess = true
+		scrapeSuccess.Store(true)
 
 		ch <- prometheus.MustNewConstMetric(
 			self.descs.UptimeSeconds,
@@ -181,7 +182,7 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 			return
 		}
 
-		scrapeSuccess = true
+		scrapeSuccess.Store(true)
 
 		// upstream channels
 		for _, upstreamChannel := range status.UpstreamChannels {
@@ -268,6 +269,6 @@ func (self Collector) Collect(ch chan<- prometheus.Metric) {
 
 	waitGroup.Wait()
 
-	ch <- prometheus.MustNewConstMetric(self.descs.Up, prometheus.GaugeValue, boolToFloat64(scrapeSuccess))
+	ch <- prometheus.MustNewConstMetric(self.descs.Up, prometheus.GaugeValue, boolToFloat64(scrapeSuccess.Load()))
 	ch <- prometheus.MustNewConstMetric(self.descs.ScrapeDuration, prometheus.GaugeValue, time.Since(start).Seconds())
 }

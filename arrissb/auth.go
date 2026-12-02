@@ -88,9 +88,16 @@ func (self CookieTokenSource) Token() (*oauth2.Token, error) {
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	_, err = self.HTTPClient.Do(request)
+	var response *http.Response
+	response, err = self.HTTPClient.Do(request)
 	if err != nil {
 		return nil, err
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, response.Body)
+
+	if err = CheckResponse(response); err != nil {
+		return nil, fmt.Errorf("error logging in: %w", err)
 	}
 
 	var sessionCookie *http.Cookie

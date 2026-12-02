@@ -3,6 +3,7 @@ package arrissb
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -79,11 +80,21 @@ func (self Client) Do(request *http.Request) (*http.Response, error) {
 	request.Header.Set("Cache-Control", "no-cache")
 
 	var response, err = self.HTTPClient.Do(request)
-	if err == nil && response != nil {
-		err = CheckResponse(response)
+	if err != nil {
+		return nil, err
 	}
 
-	return response, err
+	if err = CheckResponse(response); err != nil {
+		// Callers only receive a response when the request was successful, so
+		// the body must be drained and closed here. Otherwise every non-2xx
+		// response leaks a connection and its buffers.
+		_, _ = io.Copy(io.Discard, response.Body)
+		response.Body.Close()
+
+		return nil, err
+	}
+
+	return response, nil
 }
 
 func CheckResponse(response *http.Response) error {
