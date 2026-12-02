@@ -75,11 +75,11 @@ func main() {
 		Timeout: time.Second * 30,
 	}
 	if config.UseInsecureTLS {
-		httpClient.Transport = &http.Transport{
-			TLSClientConfig: &tls.Config{
-				InsecureSkipVerify: true,
-			},
+		var transport = http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = &tls.Config{
+			InsecureSkipVerify: true,
 		}
+		httpClient.Transport = transport
 	}
 
 	var opts = []arrissb.ClientOpt{arrissb.ClientWithHTTPClient(&httpClient)}
